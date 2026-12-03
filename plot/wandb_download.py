@@ -23,24 +23,28 @@ class Args:
     entity: str = "mmalagon"
     project: str = "continual-go-ppo"
     benchmark: str = "9x9-k16-A"
-    hours_ago: float = 24.0  # Number of hours back to look for runs
     max_workers: int = 16  # Concurrency threads
+    tags: tuple[str, ...] = ()
 
 
 def main(args: Args):
     api = wandb.Api()
 
-    time_threshold = (
-        datetime.now(timezone.utc) - timedelta(hours=args.hours_ago)
-    ).strftime("%Y-%m-%dT%H:%M:%SZ")
-
     filters = {
+        # >> Generic
         "$and": [
-            {"created_at": {"$gt": time_threshold}},
-            {"state": {"$in": ["finished", "running"]}},
             {"config.benchmark": args.benchmark},
+            {"tags": {"$in": list(args.tags)}},
         ]
+        # >> PPO (hyperparam search)
+        # "$and": [
+        #     {"createdAt": {"$lte": "2026-11-22T23:59:59Z"}},
+        #     {"createdAt": {"$gte": "2026-11-10T00:00:00Z"}},
+        #     {"state": {"$in": ["finished"]}},
+        #     {"config.benchmark": args.benchmark},
+        # ]
     }
+
     print("Filters are:")
     pprint.pprint(filters)
     runs = list(api.runs(f"{args.entity}/{args.project}", filters=filters))
@@ -57,6 +61,7 @@ def main(args: Args):
             hist["weight_decay"] = run.config.get("weight_decay")
             hist["actor_lr"] = run.config.get("actor_lr")
             hist["layer_norm"] = run.config.get("layer_norm")
+            hist["redo_freq"] = run.config.get("redo_freq")
             hist["created_at"] = run.created_at
             return hist
         except Exception as e:

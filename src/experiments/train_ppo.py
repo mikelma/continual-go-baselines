@@ -29,6 +29,12 @@ def main(
     assert not (cfg.redo_freq is not None and cfg.layer_norm), (
         "LayerNorm and ReDo cannot be activated at the same time."
     )
+    assert not (cfg.cbkp_freq is not None and cfg.layer_norm), (
+        "LayerNorm and Continual Backprop cannot be activated at the same time."
+    )
+    assert not (cfg.cbkp_freq is not None and cfg.redo_freq is not None), (
+        "ReDo and Continual Backprop cannot be activated at the same time."
+    )
 
     # Initialize one W&B run per replica
     now = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")

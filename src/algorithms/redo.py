@@ -2,6 +2,7 @@ import jax
 import jax.numpy as jnp
 from flax import core
 from flax.training.train_state import TrainState
+from jaxtyping import PRNGKeyArray
 import flax.linen as nn
 import optax
 
@@ -33,7 +34,7 @@ def dormant_fraction(
 def maybe_redo(
     train_state: TrainState,
     obs: jnp.ndarray,
-    rng: jax.random.PRNGKey,
+    rng: PRNGKeyArray,
     do_redo: bool,
     num_res_blocks: int,
     tau: float,
@@ -91,7 +92,7 @@ def apply_redo(
     train_state: TrainState,
     apply_fn,
     obs: jnp.ndarray,
-    rng: jax.random.PRNGKey,
+    rng: PRNGKeyArray,
     num_res_blocks: int,
     tau: float = 0.025,
     # NOTE kernel_init has to match the original ResNet initializer

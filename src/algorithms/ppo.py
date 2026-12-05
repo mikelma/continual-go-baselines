@@ -12,6 +12,7 @@ from src.configs import PPOConfig
 from src.networks.ppo_resnet import ActorResnetV2, CriticResnetV2
 from src.algorithms.agent import Agent
 from src.algorithms.redo import dormant_fraction, maybe_redo, capture_conv
+from src.algorithms.continual_backprop import maybe_cont_bkp
 
 
 @struct.dataclass
@@ -347,13 +348,42 @@ def update_step(agent_state: AgentState, traj_batch: Transition, last_val, rng):
     # ReDo
     updates_per_step = cfg.epochs * cfg.num_mini_batch
     num_update_steps = actor_train_state.step // updates_per_step
-    do_redo = cfg.redo_freq is not None and (num_update_steps % cfg.redo_freq) == 0
-    actor_train_state, rng = maybe_redo(
-        actor_train_state, traj_batch.obs, rng, do_redo, cfg.num_blocks, cfg.redo_tau
-    )
-    critic_train_state, rng = maybe_redo(
-        critic_train_state, traj_batch.obs, rng, do_redo, cfg.num_blocks, cfg.redo_tau
-    )
+    if cfg.redo_freq is not None:
+        do_redo = (num_update_steps % cfg.redo_freq) == 0
+        actor_train_state, rng = maybe_redo(
+            actor_train_state,
+            traj_batch.obs,
+            rng,
+            do_redo,
+            cfg.num_blocks,
+            cfg.redo_tau,
+        )
+        critic_train_state, rng = maybe_redo(
+            critic_train_state,
+            traj_batch.obs,
+            rng,
+            do_redo,
+            cfg.num_blocks,
+            cfg.redo_tau,
+        )
+
+    if cfg.cbkp_freq is not None:
+        actor_train_state, rng = maybe_cont_bkp(
+            train_state=actor_train_state,
+            obs=traj_batch.obs,
+            rng=rng,
+            do_it=(num_update_steps % cfg.cbkp_freq) == 0,
+            num_res_blocks=cfg.num_blocks,
+            num_resets=cfg.cbkp_num_neurons,
+        )
+        critic_train_state, rng = maybe_cont_bkp(
+            train_state=critic_train_state,
+            obs=traj_batch.obs,
+            rng=rng,
+            do_it=(num_update_steps % cfg.cbkp_freq) == 0,
+            num_res_blocks=cfg.num_blocks,
+            num_resets=cfg.cbkp_num_neurons,
+        )
 
     new_agent_state = AgentState(
         actor_train_state=actor_train_state,

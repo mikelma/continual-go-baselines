@@ -21,49 +21,12 @@ def _utility(act: jnp.ndarray, next_layer: jnp.ndarray) -> jnp.ndarray:
     return mean_act * sum_w
 
 
-def make_tree_min_k(template_tree, k):
-    # Capture paths and the exact tree structure
-    path_leaves, treedef = jax.tree.flatten_with_path(template_tree)
-    paths = tuple(path for path, _ in path_leaves)
-
-    def impl(tree):
-        # Flatten the actual input, checking its structure
-        path_leaves, actual_treedef = jax.tree.flatten_with_path(tree)
-
-        leaves = [jnp.ravel(jnp.asarray(x)) for _, x in path_leaves]
-
-        sizes = tuple(x.size for x in leaves)
-
-        flat = jnp.concatenate(leaves)
-
-        # K smallest values and their global indices
-        neg_values, global_idx = jax.lax.top_k(-flat, k, is_stable=True)
-
-        # Map global indices to leaf IDs
-        ends = jnp.cumsum(jnp.asarray(sizes, dtype=global_idx.dtype))
-        leaf_ids = jnp.searchsorted(ends, global_idx, side="right")
-
-        # Map global indices to indices within each leaf
-        starts = jnp.concatenate(
-            (
-                jnp.zeros((1,), dtype=global_idx.dtype),
-                ends[:-1],
-            )
-        )
-        local_idx = global_idx - starts[leaf_ids]
-
-        return -neg_values, leaf_ids, local_idx
-
-    return jax.jit(impl), paths
-
-
 def apply_cont_bkp(
     train_state: TrainState,
     apply_fn,
     obs: jnp.ndarray,
     rng: PRNGKeyArray,
     num_res_blocks: int,
-    num_resets: int,
     # NOTE kernel_init has to match the original ResNet initializer
     kernel_init=nn.initializers.lecun_normal(),
 ) -> TrainState:
@@ -113,27 +76,18 @@ def apply_cont_bkp(
 
     utils_tree = jax.tree.map_with_path(_aux, activations)
 
-    find_min_k, paths = make_tree_min_k(utils_tree, k=num_resets)
-    _values, repl_leaf_ids, repl_indices = find_min_k(utils_tree)
-
-    path_leaves, _ = jax.tree.flatten_with_path(utils_tree)
-
-    for leaf_id, (path, leaf) in enumerate(path_leaves):
-        if path[1].key != "conv1":
-            continue
-
+    for block_id in range(num_res_blocks):
         rng, key = jax.random.split(rng)
 
-        # Build a boolean mask for the selected indices in this leaf
-        belongs = repl_leaf_ids == leaf_id
-        mask = jnp.any(
-            belongs[:, None]
-            & (repl_indices[:, None] == jnp.arange(leaf.size)[None, :]),
-            axis=0,
-        )
+        block_name = f"res{block_id}"
+
+        block_utils = utils_tree[block_name]["conv1"]["__call__"][0]
+        neuron_idx = jnp.argmin(block_utils)
+
+        # Build a boolean mask for the selected neuron to reinitialze
+        mask = jnp.arange(block_utils.size) == neuron_idx
 
         # Reinitialize incoming weights
-        block_name = path[0].key
         block = p[block_name]
         kernel = block["conv1"]["kernel"]
 
@@ -212,7 +166,6 @@ def maybe_cont_bkp(
     rng: PRNGKeyArray,
     do_it: bool,
     num_res_blocks: int,
-    num_resets: int,
 ):
     new_train_state = jax.lax.cond(
         do_it,
@@ -222,7 +175,6 @@ def maybe_cont_bkp(
             obs=obs,
             rng=rng,
             num_res_blocks=num_res_blocks,
-            num_resets=num_resets,
         ),
         lambda: train_state,
     )

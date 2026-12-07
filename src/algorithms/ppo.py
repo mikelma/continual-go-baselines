@@ -384,6 +384,7 @@ def update_step(agent_state: AgentState, traj_batch: Transition, last_val, rng):
             rng=rng,
             do_it=(num_update_steps % cfg.cbkp_freq) == 0,
             num_res_blocks=cfg.num_blocks,
+            num_resets=cfg.cbkp_num_neurons,
         )
         critic_train_state, rng = maybe_cont_bkp(
             train_state=critic_train_state,
@@ -391,6 +392,7 @@ def update_step(agent_state: AgentState, traj_batch: Transition, last_val, rng):
             rng=rng,
             do_it=(num_update_steps % cfg.cbkp_freq) == 0,
             num_res_blocks=cfg.num_blocks,
+            num_resets=cfg.cbkp_num_neurons,
         )
 
     new_agent_state = AgentState(

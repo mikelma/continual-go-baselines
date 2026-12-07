@@ -27,6 +27,7 @@ def apply_cont_bkp(
     obs: jnp.ndarray,
     rng: PRNGKeyArray,
     num_res_blocks: int,
+    num_resets: int,
     # NOTE kernel_init has to match the original ResNet initializer
     kernel_init=nn.initializers.lecun_normal(),
 ) -> TrainState:
@@ -82,10 +83,10 @@ def apply_cont_bkp(
         block_name = f"res{block_id}"
 
         block_utils = utils_tree[block_name]["conv1"]["__call__"][0]
-        neuron_idx = jnp.argmin(block_utils)
+        neuron_idx = jnp.argsort(block_utils)
 
         # Build a boolean mask for the selected neuron to reinitialze
-        mask = jnp.arange(block_utils.size) == neuron_idx
+        mask = jnp.isin(jnp.arange(block_utils.size), neuron_idx[:num_resets])
 
         # Reinitialize incoming weights
         block = p[block_name]
@@ -166,6 +167,7 @@ def maybe_cont_bkp(
     rng: PRNGKeyArray,
     do_it: bool,
     num_res_blocks: int,
+    num_resets: int,
 ):
     new_train_state = jax.lax.cond(
         do_it,
@@ -175,6 +177,7 @@ def maybe_cont_bkp(
             obs=obs,
             rng=rng,
             num_res_blocks=num_res_blocks,
+            num_resets=num_resets,
         ),
         lambda: train_state,
     )

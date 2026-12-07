@@ -39,6 +39,8 @@ class PPOConfig(BaseModel):
 
     # apply Continual Backprop after N PPO updates
     cbkp_freq: Optional[int] = None
+    # number of neurons to update per intervention
+    cbkp_num_neurons: int = 1
 
     # training loop
     total_steps: int = 1_000_000

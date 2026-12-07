@@ -96,8 +96,18 @@ def init_agent_state(
         actor_chain.append(optax.clip_by_global_norm(agent_config.max_grad_norm))
         critic_chain.append(optax.clip_by_global_norm(agent_config.max_grad_norm))
 
-    actor_chain.append(optax.adam(agent_config.actor_lr, eps=1e-5))
-    critic_chain.append(optax.adam(agent_config.critic_lr, eps=1e-5))
+    if agent_config.cbkp_freq is not None:
+        # This follows the comments in the appendix of the Nature paper,
+        # see section: "Details and further analysis in reinforcement learning"
+        actor_chain.append(
+            optax.adam(agent_config.actor_lr, b1=0.99, b2=0.99, eps=1e-5)
+        )
+        critic_chain.append(
+            optax.adam(agent_config.critic_lr, b1=0.99, b2=0.99, eps=1e-5)
+        )
+    else:
+        actor_chain.append(optax.adam(agent_config.actor_lr, eps=1e-5))
+        critic_chain.append(optax.adam(agent_config.critic_lr, eps=1e-5))
 
     tx_actor = optax.chain(*actor_chain)
     tx_critic = optax.chain(*critic_chain)

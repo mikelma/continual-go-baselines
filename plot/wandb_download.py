@@ -62,6 +62,7 @@ def main(args: Args):
             hist["actor_lr"] = run.config.get("actor_lr")
             hist["layer_norm"] = run.config.get("layer_norm")
             hist["redo_freq"] = run.config.get("redo_freq")
+            hist["cbkp_freq"] = run.config.get("cbkp_freq")
             hist["created_at"] = run.created_at
             return hist
         except Exception as e:

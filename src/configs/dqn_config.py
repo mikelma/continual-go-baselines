@@ -11,7 +11,7 @@ class DQNConfig(BaseModel):
 
     # network (alpha_zero resnetv2)
     num_channels: int = 128
-    num_blocks: int = 6
+    num_blocks: int = 3
 
     # dqn hyperparams
     gamma: float = 0.99
